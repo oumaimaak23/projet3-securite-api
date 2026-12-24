@@ -1,0 +1,33 @@
+x-env: &env
+  DATABASE_URL: postgresql://shop:${DB_PASSWORD}@db:5432/shop
+x-dep: &dep
+  db: {condition: service_healthy}
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "shop", "-d", "shop"]
+      interval: 5s
+      retries: 10
+  users:
+    build: {context: ./services, args: {SERVICE: users}}
+    environment: *env
+    depends_on: *dep
+    ports: ["127.0.0.1:8001:8000"]
+  orders:
+    build: {context: ./services, args: {SERVICE: orders}}
+    environment: *env
+    depends_on: *dep
+    ports: ["127.0.0.1:8002:8000"]
+  payments:
+    build: {context: ./services, args: {SERVICE: payments}}
+    environment: *env
+    depends_on: *dep
+    ports: ["127.0.0.1:8003:8000"]
