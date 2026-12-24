@@ -1,5 +1,7 @@
 x-env: &env
   DATABASE_URL: postgresql://shop:${DB_PASSWORD}@db:5432/shop
+  OIDC_ISSUER: http://localhost:8080/realms/shop
+  OIDC_JWKS_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/certs
 x-dep: &dep
   db: {condition: service_healthy}
 
@@ -23,7 +25,10 @@ services:
     ports: ["127.0.0.1:8001:8000"]
   orders:
     build: {context: ./services, args: {SERVICE: orders}}
-    environment: *env
+    environment:
+      <<: *env
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/token
+      ORDERS_SECRET: ${ORDERS_SECRET}
     depends_on: *dep
     ports: ["127.0.0.1:8002:8000"]
   payments:
@@ -31,3 +36,16 @@ services:
     environment: *env
     depends_on: *dep
     ports: ["127.0.0.1:8003:8000"]
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      USER_PASSWORD: ${USER_PASSWORD}
+      ORDERS_SECRET: ${ORDERS_SECRET}
+    volumes:
+      - ./keycloak/shop-realm.json:/opt/keycloak/data/import/shop-realm.json:ro
+    ports: ["127.0.0.1:8080:8080"]
