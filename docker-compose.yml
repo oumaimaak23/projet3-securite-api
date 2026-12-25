@@ -21,11 +21,19 @@ services:
       retries: 10
   users:
     build: {context: ./services, args: {SERVICE: users}}
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/users.crt:/certs/service.crt:ro
+      - ./certs/users.key:/certs/service.key:ro
     environment: *env
     depends_on: *dep
     ports: ["127.0.0.1:8001:8000"]
   orders:
     build: {context: ./services, args: {SERVICE: orders}}
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/orders.crt:/certs/service.crt:ro
+      - ./certs/orders.key:/certs/service.key:ro
     environment:
       <<: *env
       OIDC_TOKEN_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/token
@@ -34,6 +42,10 @@ services:
     ports: ["127.0.0.1:8002:8000"]
   payments:
     build: {context: ./services, args: {SERVICE: payments}}
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/payments.crt:/certs/service.crt:ro
+      - ./certs/payments.key:/certs/service.key:ro
     environment: *env
     depends_on: *dep
     ports: ["127.0.0.1:8003:8000"]

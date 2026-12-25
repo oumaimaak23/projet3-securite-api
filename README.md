@@ -4,3 +4,6 @@
     docker compose up -d --build
 ## État
 Jour 1 : application sans sécurité (volontaire).
+
+## Certificats (avant de lancer)
+    bash scripts/gen-certs.sh

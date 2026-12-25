@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from auth import current_user
 from pydantic import BaseModel, Field
 from db import query
+from tls import client_context
 from opa import authorize
 
 app = FastAPI(title="orders")
@@ -39,7 +40,7 @@ def create_order(order: Order, user=Depends(current_user)):
                     (order.owner, order.item, order.amount))[0]
     except psycopg.errors.ForeignKeyViolation:
         raise HTTPException(400, "Utilisateur inconnu")
-    r = httpx.post("http://payments:8000/payments",
+    r = httpx.post("https://payments:8000/payments", verify=client_context(),
                    headers={"Authorization": f"Bearer {service_token()}"},
                    json={"order_id": row["id"], "owner": order.owner, "amount": order.amount})
     r.raise_for_status()
