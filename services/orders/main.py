@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from auth import current_user
 from pydantic import BaseModel, Field
 from db import query
+from opa import authorize
 
 app = FastAPI(title="orders")
 
@@ -25,12 +26,14 @@ class Order(BaseModel):
 def health():
     return {"status": "ok"}
 
-@app.get("/orders/{owner}", dependencies=[Depends(current_user)])
-def list_orders(owner: str):
+@app.get("/orders/{owner}")
+def list_orders(owner: str, user=Depends(current_user)):
+    authorize(user, "GET", "orders", owner)
     return query("SELECT * FROM orders WHERE owner = %s", (owner,))
 
-@app.post("/orders", status_code=201, dependencies=[Depends(current_user)])
-def create_order(order: Order):
+@app.post("/orders", status_code=201)
+def create_order(order: Order, user=Depends(current_user)):
+    authorize(user, "POST", "orders", order.owner)
     try:
         row = query("INSERT INTO orders (owner,item,amount) VALUES (%s,%s,%s) RETURNING id",
                     (order.owner, order.item, order.amount))[0]
