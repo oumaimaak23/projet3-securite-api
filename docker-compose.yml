@@ -27,7 +27,6 @@ services:
       - ./certs/users.key:/certs/service.key:ro
     environment: *env
     depends_on: *dep
-    ports: ["127.0.0.1:8001:8000"]
   orders:
     build: {context: ./services, args: {SERVICE: orders}}
     volumes:
@@ -39,7 +38,6 @@ services:
       OIDC_TOKEN_URL: http://keycloak:8080/realms/shop/protocol/openid-connect/token
       ORDERS_SECRET: ${ORDERS_SECRET}
     depends_on: *dep
-    ports: ["127.0.0.1:8002:8000"]
   payments:
     build: {context: ./services, args: {SERVICE: payments}}
     volumes:
@@ -48,7 +46,6 @@ services:
       - ./certs/payments.key:/certs/service.key:ro
     environment: *env
     depends_on: *dep
-    ports: ["127.0.0.1:8003:8000"]
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     command: start-dev --import-realm
@@ -67,3 +64,12 @@ services:
     command: ["run", "--server", "--addr", "0.0.0.0:8181", "/policies"]
     volumes:
       - ./policies:/policies:ro
+  gateway:
+    image: traefik:v3.3
+    volumes:
+      - ./gateway/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./gateway/dynamic.yml:/etc/traefik/dynamic.yml:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/gateway.crt:/certs/gateway.crt:ro
+      - ./certs/gateway.key:/certs/gateway.key:ro
+    ports: ["127.0.0.1:8443:8443"]

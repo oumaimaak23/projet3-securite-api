@@ -1,0 +1,50 @@
+http:
+  routers:
+    users:
+      rule: "PathPrefix(`/users`)"
+      entryPoints: [websecure]
+      middlewares: [limite]
+      service: users
+      tls: {}
+    orders:
+      rule: "PathPrefix(`/orders`)"
+      entryPoints: [websecure]
+      middlewares: [limite]
+      service: orders
+      tls: {}
+    payments:
+      rule: "PathPrefix(`/payments`)"
+      entryPoints: [websecure]
+      middlewares: [limite]
+      service: payments
+      tls: {}
+  middlewares:
+    limite:
+      rateLimit:
+        average: 5    # requêtes par seconde
+        burst: 10     # pic toléré
+  services:
+    users:
+      loadBalancer:
+        serversTransport: mtls
+        servers: [{url: "https://users:8000"}]
+    orders:
+      loadBalancer:
+        serversTransport: mtls
+        servers: [{url: "https://orders:8000"}]
+    payments:
+      loadBalancer:
+        serversTransport: mtls
+        servers: [{url: "https://payments:8000"}]
+  serversTransports:
+    mtls:
+      rootCAs: [/certs/ca.crt]
+      certificates:
+        - certFile: /certs/gateway.crt
+          keyFile: /certs/gateway.key
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /certs/gateway.crt
+        keyFile: /certs/gateway.key
