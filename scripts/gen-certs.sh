@@ -14,3 +14,4 @@ for n in users orders payments gateway client-test; do
       "extendedKeyUsage=serverAuth,clientAuth" \
       "subjectAltName=DNS:$n,DNS:localhost")
 done
+chmod 700 . && chmod 644 {users,orders,payments,gateway,client-test}.key

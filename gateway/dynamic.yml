@@ -3,22 +3,25 @@ http:
     users:
       rule: "PathPrefix(`/users`)"
       entryPoints: [websecure]
-      middlewares: [limite]
+      middlewares: [limite, hsts]
       service: users
       tls: {}
     orders:
       rule: "PathPrefix(`/orders`)"
       entryPoints: [websecure]
-      middlewares: [limite]
+      middlewares: [limite, hsts]
       service: orders
       tls: {}
     payments:
       rule: "PathPrefix(`/payments`)"
       entryPoints: [websecure]
-      middlewares: [limite]
+      middlewares: [limite, hsts]
       service: payments
       tls: {}
   middlewares:
+    hsts:
+      headers:
+        stsSeconds: 31536000
     limite:
       rateLimit:
         average: 5    # requêtes par seconde
