@@ -8,3 +8,4 @@ jobs:
       - run: docker run --rm -v "$PWD/policies:/policies:ro" openpolicyagent/opa:1.1.0 test /policies -v
       - run: cp .env.example .env && bash scripts/gen-certs.sh && docker compose build
       - run: pipx run semgrep scan --config p/default .
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:0.69.3 fs --scanners vuln,misconfig --skip-dirs /src/certs /src
