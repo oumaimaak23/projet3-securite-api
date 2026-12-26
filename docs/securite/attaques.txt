@@ -1,0 +1,8 @@
+OK | sans jeton | attendu 401 | obtenu 401
+OK | jeton modifié | attendu 401 | obtenu 401
+OK | mauvaise audience | attendu 401 | obtenu 401
+OK | accès légitime | attendu 200 | obtenu 200
+OK | commandes de bob | attendu 403 | obtenu 403
+OK | route admin | attendu 403 | obtenu 403
+OK | OPA arrêté | attendu 403 | obtenu 403
+service sans certificat | attendu 000 | obtenu 000
