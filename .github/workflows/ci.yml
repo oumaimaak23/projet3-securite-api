@@ -7,5 +7,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker run --rm -v "$PWD/policies:/policies:ro" openpolicyagent/opa:1.1.0 test /policies -v
       - run: cp .env.example .env && bash scripts/gen-certs.sh && docker compose build
-      - run: pipx run semgrep scan --config p/default .
-      - run: docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:0.69.3 fs --scanners vuln,misconfig --skip-dirs /src/certs /src
+      - run: mkdir rapports && chmod 777 rapports
+      - run: pipx run semgrep scan --config p/default --output rapports/semgrep.txt .
+      - run: docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:0.69.3 fs --scanners vuln,misconfig --skip-dirs /src/certs --output /src/rapports/trivy.txt /src
+      - run: docker compose up -d && sleep 40
+      - run: docker run --rm --network host -v "$PWD/rapports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:8443/orders/alice -r zap.html -I | tee rapports/zap.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports
+          path: rapports/
