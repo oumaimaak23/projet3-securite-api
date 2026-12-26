@@ -1,0 +1,10 @@
+name: ci
+on: [push]
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker run --rm -v "$PWD/policies:/policies:ro" openpolicyagent/opa:1.1.0 test /policies -v
+      - run: cp .env.example .env && bash scripts/gen-certs.sh && docker compose build
+      - run: pipx run semgrep scan --config p/default .
