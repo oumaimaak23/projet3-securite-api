@@ -17,3 +17,12 @@ jobs:
         with:
           name: rapports
           path: rapports/
+      - name: Afficher les rapports
+        if: always()
+        run: |
+          for f in rapports/*.txt; do
+            echo "## $f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat "$f" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
