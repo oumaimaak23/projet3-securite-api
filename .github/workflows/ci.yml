@@ -1,28 +1,48 @@
 name: ci
 on: [push]
+permissions:
+  contents: write
 jobs:
   verifier:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker run --rm -v "$PWD/policies:/policies:ro" openpolicyagent/opa:1.1.0 test /policies -v
-      - run: cp .env.example .env && bash scripts/gen-certs.sh && docker compose build
-      - run: mkdir rapports && chmod 777 rapports
+      - name: Lancer le projet
+        run: |
+          cp .env.example .env
+          bash scripts/gen-certs.sh
+          # CI seulement : connexion sans navigateur
+          sed -i 's/"directAccessGrantsEnabled":false/"directAccessGrantsEnabled":true/' keycloak/shop-realm.json
+          docker compose up -d --build
+          timeout 180 bash -c 'until curl -sf localhost:8080/realms/shop >/dev/null; do sleep 5; done'
+          sleep 15
+      - name: Tests d'attaque
+        run: |
+          mkdir rapports && chmod 777 rapports
+          cat > tests/get_token.py << 'EOF'
+          import json
+          from urllib.request import urlopen
+          d = b"grant_type=password&client_id=shop-cli&username=alice&password=change_me"
+          print(json.load(urlopen("http://localhost:8080/realms/shop/protocol/openid-connect/token", d))["access_token"])
+          EOF
+          echo "uid=$(docker compose exec -T orders id -u)" | tee rapports/tests.txt
+          docker compose exec -T orders pip show pyjwt | grep Version | tee -a rapports/tests.txt
+          bash tests/attaques.sh | tee -a rapports/tests.txt
+          ! grep -q ECHEC rapports/tests.txt
+          grep -q "obtenu 000" rapports/tests.txt
       - run: pipx run semgrep scan --config p/default --output rapports/semgrep.txt .
       - run: docker run --rm -v "$PWD:/src" ghcr.io/aquasecurity/trivy:0.69.3 fs --scanners vuln,misconfig --skip-dirs /src/certs --output /src/rapports/trivy.txt /src
-      - run: docker compose up -d && sleep 40
       - run: docker run --rm --network host -v "$PWD/rapports:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:8443/orders/alice -r zap.html -I | tee rapports/zap.txt
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: rapports
-          path: rapports/
-      - name: Afficher les rapports
+      - name: Afficher et enregistrer
         if: always()
         run: |
           for f in rapports/*.txt; do
-            echo "## $f" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            cat "$f" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            { echo "## $f"; echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
+          mkdir -p docs/securite && cp rapports/* docs/securite/
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add docs/securite
+          git diff --cached --quiet || git commit -m "docs: rapports apres correction"
+          git push
