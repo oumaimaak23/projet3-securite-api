@@ -1,8 +1,8 @@
-                  
-                  
-┌────────────────┐
-│ 1 Code Finding │
-└────────────────┘
+                   
+                   
+┌─────────────────┐
+│ 2 Code Findings │
+└─────────────────┘
                             
     .github/workflows/ci.yml
     ❯❱ yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
@@ -14,3 +14,13 @@
           Details: https://sg.run/2LgAL                                                                       
                                                                                                               
             9┆ - uses: actions/checkout@v4
+                 
+    app/server.py
+    ❯❱ python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+          ❰❰ Blocking ❱❱
+          Detected a dynamic value being used with urllib. urllib supports 'file://' schemes, so a dynamic    
+          value controlled by a malicious actor may allow them to read arbitrary files. Audit uses of urllib  
+          calls to ensure user data cannot control the URLs, or consider using the 'requests' library instead.
+          Details: https://sg.run/dKZZ                                                                        
+                                                                                                              
+           26┆ with urllib.request.urlopen(req, context=TLS) as r:
