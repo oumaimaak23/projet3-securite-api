@@ -1,0 +1,79 @@
+<!doctype html><meta charset="utf-8"><title>Boutique sécurisée</title>
+<style>
+body{font-family:sans-serif;max-width:720px;margin:30px auto;font-size:18px}
+button,input{font-size:17px;padding:8px 12px;margin:4px}
+td,th{border:1px solid #bbb;padding:6px 12px}table{border-collapse:collapse}
+#status{font-weight:bold;margin:15px 0}
+</style>
+<h1>Boutique sécurisée</h1>
+<button id="login">Se connecter</button>
+<div id="app" hidden>
+  <p id="who"></p>
+  <button id="mine">Mes commandes</button><button id="pay">Mes paiements</button>
+  <button id="bob">Commandes de bob</button><button id="users">Utilisateurs</button>
+  <button id="out">Se déconnecter</button>
+  <p><input id="item" placeholder="Article"><input id="amount" type="number" placeholder="Montant">
+  <button id="buy">Commander</button></p>
+</div>
+<div id="status"></div><div id="result"></div>
+<script>
+const $ = id => document.getElementById(id);
+const KC = "http://localhost:8080/realms/shop/protocol/openid-connect";
+const REDIRECT = "http://localhost:9999/callback";
+let token, refresh, user;
+const b64 = a => btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+
+$("login").onclick = async () => {
+  const v = random(), s = random();
+  sessionStorage.setItem("v", v); sessionStorage.setItem("s", s);
+  const c = b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+  location = KC + "/auth?" + new URLSearchParams({client_id:"shop-cli", response_type:"code", scope:"openid",
+    redirect_uri:REDIRECT, state:s, prompt:"login", code_challenge:c, code_challenge_method:"S256"});
+};
+
+async function start() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("code") || q.get("state") !== sessionStorage.getItem("s")) return;
+  const r = await fetch("/kc/token", {method:"POST", body:new URLSearchParams({grant_type:"authorization_code",
+    client_id:"shop-cli", code:q.get("code"), redirect_uri:REDIRECT, code_verifier:sessionStorage.getItem("v")})});
+  history.replaceState({}, "", "/");
+  if (!r.ok) return $("status").textContent = "Connexion échouée";
+  const d = await r.json(); token = d.access_token; refresh = d.refresh_token;
+  const claims = JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+  user = claims.preferred_username;
+  $("who").textContent = "Connecté : " + user + " | rôles : " + claims.realm_access.roles.join(", ");
+  $("login").hidden = true; $("app").hidden = false;
+}
+
+async function api(path, body) {
+  const headers = {Authorization:"Bearer " + token};
+  if (body) headers["Content-Type"] = "application/json";
+  const r = await fetch(path, {method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body)});
+  const text = await r.text();
+  const label = {200:"OK", 201:"Créé", 401:"Non authentifié", 403:"Accès refusé", 429:"Trop de requêtes"}[r.status] || "";
+  $("status").textContent = (body ? "POST " : "GET ") + path + " → " + r.status + " " + label;
+  $("status").style.color = r.ok ? "green" : "red";
+  $("result").replaceChildren();
+  let data; try { data = JSON.parse(text); } catch { data = text; }
+  if (Array.isArray(data) && data.length) {
+    const table = document.createElement("table");
+    [Object.keys(data[0]), ...data.map(Object.values)].forEach(row => {
+      const tr = table.insertRow();
+      row.forEach(v => tr.insertCell().textContent = v);
+    });
+    $("result").append(table);
+  } else $("result").textContent = text;
+}
+
+$("mine").onclick = () => api("/orders/" + user);
+$("pay").onclick = () => api("/payments/" + user);
+$("bob").onclick = () => api("/orders/bob");
+$("users").onclick = () => api("/users");
+$("buy").onclick = () => api("/orders", {owner:user, item:$("item").value, amount:Number($("amount").value)});
+$("out").onclick = async () => {
+  await fetch("/kc/logout", {method:"POST", body:new URLSearchParams({client_id:"shop-cli", refresh_token:refresh})});
+  location = "/";
+};
+start();
+</script>
